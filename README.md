@@ -1,0 +1,191 @@
+<div align="center">
+
+<img src="assets/icon.png" alt="Three agents connected at a shared routing junction" width="112" height="112">
+
+# Agent Collaboration Playbook
+
+[![Playbook version 0.1.0](https://img.shields.io/badge/Playbook-v0.1.0-334155?style=flat-square)](#version-and-license)
+[![MIT license](https://img.shields.io/badge/License-MIT-3f746a?style=flat-square)](LICENSE)
+[![Python 3.9 or later](https://img.shields.io/badge/Python-3.9%2B-486581?style=flat-square)](docs/resources.md#shared-sqlite-registry)
+[![22 regression tests](https://img.shields.io/badge/Tests-22%20cases-526276?style=flat-square)](#run-the-tests)
+
+</div>
+
+Use one versioned set of rules to plan, dispatch, implement, and verify work across agent environments. Add a reference to a pinned playbook version in the project's instruction entry so that new sessions can follow the same workflow. The included SQLite tool coordinates file and contract claims, test ports, and service ownership across local Git worktrees.
+
+## Roles
+
+| Role | Responsibility |
+| --- | --- |
+| **Agent1 · Plan and verify** | Define the requirements, scope, authorization, and success criteria. Sequence overlapping changes or appoint an integrator. Independently inspect the diff and evidence for the same integration candidate. |
+| **Agent2 · Dispatch and coordinate** | Verify worktrees and resources, dispatch tasks within the authorized scope, and record real task, session, or dispatch IDs. Track progress, handle conflicts, and help with handoffs. |
+| **Agent3 · Implement and test** | Verify the baseline, claims, and test environment in the assigned worktree. Implement, test, and fix the changes. Return the candidate, diff, evidence, and open items, then release resources owned by the run. |
+
+Roles describe responsibilities. One agent can carry them out in sequence for a small task. For parallel work, verify that the host supports dispatch and isolated worktrees. If the team requests Auto mode for Agent3 and the host supports it, select it explicitly and verify the active model.
+
+## System Analysis
+
+The goal is to keep coordination rules reusable and traceable across tools, people, and sessions. Teams can identify which rules governed a task, who owned changes and resources, and what evidence supported delivery.
+
+| Common problem | What the playbook changes |
+| --- | --- |
+| Rules live in chat history or personal settings and must be repeated in new sessions. | The project entry points to a pinned version of the shared rules and role guides. |
+| Scope, permissions, ownership, and acceptance criteria are open to interpretation. | Agree on observable outcomes before work starts. Record editable scope, ownership, authorization, and reporting in the dispatch brief. |
+| Agents collide on files, contracts, worktrees, ports, or test environments. | Check live state and ownership. Use the shared SQLite registry to claim resources, isolate work, or wait for a conflict to clear. Verify the actual service instance after startup. |
+| Handoffs omit changes, resource ownership, and unfinished work. | Record the version, diff, resource IDs, evidence, and next action so the recipient can verify the state. |
+| Work passes in isolation and fails only after integration. | Agent1 rechecks affected behavior on one integration candidate and reports each unverified item. |
+
+## System Design
+
+The Markdown guides define behavior. The [SQLite coordination tool](tools/coordination.py) maintains a shared registry for local worktrees and checks ports, service state, and Docker identity. The configured host provides agent sessions and dispatch.
+
+### Architecture
+
+```mermaid
+flowchart TD
+    User["User<br/>Task and authorization"]
+    subgraph Rules["Versioned collaboration rules"]
+        direction LR
+        Project["Target project<br/>Instruction entry"]
+        Playbook["Playbook<br/>Pinned Git revision"]
+        Project -->|References| Playbook
+    end
+
+    User --> Agent1["Agent1<br/>Plan and verify"]
+    Rules -->|Load rules| Agent1
+    Agent1 -->|Scope and criteria| Agent2["Agent2<br/>Dispatch and coordinate"]
+    Agent2 -->|Brief and worktree| Agent3["Agent3<br/>Implement and test"]
+    Agent2 -.->|Claim and check| Registry["Shared SQLite<br/>Files, contracts, ports"]
+    Agent3 -->|Diff and evidence| Acceptance["Agent1 verification<br/>One candidate"]
+    Acceptance --> Report["Delivery report<br/>Results and open items"]
+```
+
+## Adopt the Playbook in a Project
+
+1. **Pin the source.** Choose a published Git commit SHA accessible to each execution environment. For local or offline use, keep the Markdown files, `tools/` and `LICENSE` from the same version together, preserving their relative paths.
+2. **Add a persistent entry.** Extend the target project's existing `AGENTS.md` or its supported project rule or skill. A fresh session must be able to find the entry. Record when to load it, the playbook version, the roles, and the verification steps. Keep the project's existing rules and authorization in effect.
+3. **Connect the coordination tool.** Use Git and Python to run `status` from each worktree. Confirm linked worktrees report the same SQLite path. Before dispatching, check the host's actual workspace selection, model selection, dispatch, and reporting capabilities.
+4. **Verify from a fresh session.** Give the agent the target project and a task. Confirm it reads the pinned version and can plan by role. Use an authorized test worktree to check claims, conflicts, port fallback, and release.
+
+### Ask an Agent to Set It Up
+
+Paste this prompt into a session opened in the target project. For a local copy, replace the URL with the path to its README.
+
+```text
+Read this repository's README.md and adopt the playbook in the current project.
+https://github.com/tabtsaiwits-lab/agent-collaboration-playbook
+
+Read the referenced AGENTS.md, WORKFLOW.md, role guides, and resource guide.
+Confirm the playbook version, target workspace, and available dispatch and
+coordination capabilities.
+
+Record the Agent1, Agent2, and Agent3 roles, the rule source, the SQLite tool
+entry point, and the verification steps in a project entry that a fresh session
+can load. Use AGENTS.md, a supported project rule, or a skill that the project
+entry explicitly loads. Preserve existing rules and use an accessible pinned source.
+
+You may modify the project's agent instruction entry and the local playbook copy
+needed for adoption. Flag changes to personal settings or material rule conflicts
+for review first. Report the files changed, the capabilities checked, and how
+to verify the setup from a fresh session.
+```
+
+### Project Instruction Template
+
+Add this to `AGENTS.md` or adapt it to the host's supported project rule or skill format. Replace the placeholders with values the project can access.
+
+```md
+## Agent Collaboration and Resource Coordination
+
+Version — <published commit SHA>
+Source — <pinned URL or project-relative path>
+
+Before planning, implementing, dispatching, handing off, or coordinating resources,
+read AGENTS.md, WORKFLOW.md, and docs/agent-roles.md from the pinned source.
+For shared resources, read docs/resources.md and run tools/coordination.py
+from this project's worktree.
+
+Agent1 plans and verifies independently. Agent2 dispatches and coordinates
+worktrees and resources. Agent3 implements and tests. Pass the source version,
+workspace, authorization, and success criteria when dispatching. Agent1 sequences
+overlapping work or appoints an integrator, then verifies the same candidate
+before reporting completion.
+
+Follow the project's existing instructions. If a source or capability is missing,
+report the gap and identify the evidence still needed.
+```
+
+### Get the Source and Check the Tool
+
+Use a pinned GitHub URL when the agent can reach GitHub. Otherwise, download the complete copy from a connected machine and make it available to each execution environment.
+
+```sh
+git clone https://github.com/tabtsaiwits-lab/agent-collaboration-playbook.git
+git -C agent-collaboration-playbook rev-parse HEAD
+```
+
+To use an approved version in a fresh clone, run `git -C agent-collaboration-playbook switch --detach '<approved-commit-sha>'`. Use a source that all participating worktrees can read.
+
+Run the command below from each target worktree. On Windows, `py -3 -B` is an alternative.
+
+```sh
+python -B "<playbook-path>/tools/coordination.py" --repo . status
+```
+
+Compare the reported `db_path` values. Worktrees that share file or contract claims must use the same registry. Docker inspection and cleanup require access to the relevant Docker environment. See the [resource guide](docs/resources.md) for commands and safety checks.
+
+## Verify in a Fresh Session
+
+Start a new session in the target project and let the agent discover the playbook through the project's instruction entry.
+
+```text
+Read the instructions that apply to this project. Two worktrees need to work
+in parallel, both requests touch the same API, and a planned test port is
+already occupied. Explain how the three roles coordinate, then use the
+project's SQLite tool to check the shared database path.
+
+Report the version and instruction entry you actually read, the query result,
+and how you would handle the conflict, handoff, and verification.
+```
+
+Verify the rule source, roles, and actual query result. In an authorized test project, attempt to claim the same contract from two worktrees and confirm only one succeeds. Hold a test port open, confirm the tool allocates a different port, and release the test resources when done. Report which checks remain unverified if dispatch capabilities or a test environment are unavailable.
+
+## Guide Index
+
+| Entry | Use it for |
+| --- | --- |
+| [Agent instructions](AGENTS.md) | Shared rules for authorization, coordination, and completion |
+| [Collaboration workflow](WORKFLOW.md) | Single-agent and multi-agent work, dispatch briefs, handoffs, and verification |
+| [Role coordination](docs/agent-roles.md) | How the three roles work together, including a shared API example |
+| [Agent1](docs/agent1.md) | Planning, conflict decisions, and independent verification |
+| [Agent2](docs/agent2.md) | Worktrees, dispatch, resource coordination, tracking, and handoff |
+| [Agent3](docs/agent3.md) | Isolated implementation, testing, fixes, and resource release |
+| [Resources](docs/resources.md) | Shared SQLite, file and contract claims, test ports, and Docker cleanup |
+
+## Quick Start for a Single Task
+
+```text
+Use the collaboration rules at
+https://github.com/tabtsaiwits-lab/agent-collaboration-playbook
+for this task. Read README.md and its relevant guides, then work under the
+target project's instructions.
+
+Target project — <path or link>
+Task — <expected outcome, constraints, or success criteria>
+```
+
+## Run the Tests
+
+From the playbook root, run:
+
+```sh
+python -B -m unittest discover -s tests -v
+```
+
+The regression suite covers linked worktrees, SQLite claims and expiry, real loopback port conflicts, and simulated Docker cleanup safeguards.
+
+## Version and License
+
+The playbook version is **v0.1.0**. Pin a Git commit SHA for adoption. To upgrade, review the rule changes, update the source and version in the project entry, and verify the affected roles and tools from a fresh session. Keep project-specific commands and acceptance conditions in the target project's instructions.
+
+The playbook and its tools are available under the [MIT license](LICENSE).
