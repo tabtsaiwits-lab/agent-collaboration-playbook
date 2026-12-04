@@ -7,7 +7,7 @@
 [![Playbook version 0.1.0](https://img.shields.io/badge/Playbook-v0.1.0-334155?style=flat-square)](#version-and-license)
 [![MIT license](https://img.shields.io/badge/License-MIT-3f746a?style=flat-square)](LICENSE)
 [![Python 3.9 or later](https://img.shields.io/badge/Python-3.9%2B-486581?style=flat-square)](docs/resources.md#shared-sqlite-registry)
-[![22 regression tests](https://img.shields.io/badge/Tests-22%20cases-526276?style=flat-square)](#run-the-tests)
+[![25 regression tests](https://img.shields.io/badge/Tests-25%20cases-526276?style=flat-square)](#run-the-tests)
 
 </div>
 

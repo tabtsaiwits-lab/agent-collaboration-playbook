@@ -1,5 +1,5 @@
 
-"""Inspect and remove exact, disposable Docker resources for a recorded run."""
+"""Inspect Docker resources and remove exact disposable containers and networks."""
 
 import json
 import os
@@ -170,12 +170,29 @@ def docker_status(identity, labels):
     return _status(_snapshot(identity, labels))
 
 
+def volume_cleanup_message(volumes):
+    names = ", ".join(sorted(volumes))
+    return (
+        f"Docker volumes require action by the original owner because Docker removes volumes by name. "
+        f"The run reservation was kept. Volumes: {names}"
+    )
+
+
+def _cleanup_snapshot(identity, labels, *, host):
+    resources = _snapshot(identity, labels, host=host)
+    if resources["volume"]:
+        # Docker cannot make a name-based removal conditional on the inspected object.
+        raise DockerError(volume_cleanup_message(resources["volume"]))
+    return resources
+
+
 def _check_dependencies(context, resources, *, host):
     owned = set(resources["container"])
     networks = resources["network"]
-    volumes = resources["volume"]
     if any(_container_active(item) for item in resources["container"].values()):
         raise DockerError("The run has a running or unsettled Docker container")
+    if not networks:
+        return
     network_names = set()
     for network in networks.values():
         endpoints = network.get("Containers")
@@ -185,63 +202,38 @@ def _check_dependencies(context, resources, *, host):
         if set(endpoints) - owned:
             raise DockerError("The run Docker network has an endpoint from another container")
         network_names.add(name)
-    if any(item.get("Scope") != "local" or not _verified_text(item.get("CreatedAt")) for item in volumes.values()):
-        raise DockerError("The Docker volume's scope or creation identity is unknown")
-    if not (networks or volumes):
-        return
     for container_id in _resource_names(context, "container", host=host):
         if container_id in owned:
             continue
         container = _inspect(context, "container", container_id, host=host)
-        mounts = container.get("Mounts")
         settings = container.get("NetworkSettings")
         attached = settings.get("Networks") if isinstance(settings, dict) else None
-        if volumes:
-            if not isinstance(mounts, list) or any(
-                not isinstance(mount, dict)
-                or not _verified_text(mount.get("Type"))
-                or (mount["Type"] == "volume" and not _verified_text(mount.get("Name")))
-                for mount in mounts
-            ):
-                raise DockerError("Docker volume usage is unknown")
-            if any(mount.get("Type") == "volume" and mount.get("Name") in volumes for mount in mounts):
-                raise DockerError("The run Docker volume is used by another container")
-        if networks:
-            if not isinstance(attached, dict) or any(not isinstance(item, dict) for item in attached.values()):
-                raise DockerError("Docker network usage is unknown")
-            if any(name in network_names or item.get("NetworkID") in networks for name, item in attached.items()):
-                raise DockerError("The run Docker network is used by another container")
-
-
-def _check_remaining(before, after):
-    for kind in _KINDS:
-        if before[kind].keys() != after[kind].keys():
-            raise DockerError("Docker run inventory changed during cleanup")
-    for name, volume in before["volume"].items():
-        current = after["volume"][name]
-        if any(volume.get(key) != current.get(key) for key in ("CreatedAt", "Driver", "Mountpoint", "Scope")):
-            raise DockerError("Docker volume identity changed during cleanup")
+        if not isinstance(attached, dict) or any(not isinstance(item, dict) for item in attached.values()):
+            raise DockerError("Docker network usage is unknown")
+        if any(name in network_names or item.get("NetworkID") in networks for name, item in attached.items()):
+            raise DockerError("The run Docker network is used by another container")
 
 
 def docker_cleanup(identity, labels, check_idle):
-    """Remove exact disposable resources through the recorded local endpoint."""
+    """Remove exact disposable containers and networks when the run has no volumes."""
     host = _local_cleanup_host(identity)
     check_idle()
-    remaining = _snapshot(identity, labels, host=host)
+    remaining = _cleanup_snapshot(identity, labels, host=host)
     context = identity["context"]
     _check_dependencies(context, remaining, host=host)
-    for kind in _KINDS:
+    for kind in ("container", "network"):
         for name in list(remaining[kind]):
             check_idle()
-            current = _snapshot(identity, labels, host=host)
-            _check_remaining(remaining, current)
+            current = _cleanup_snapshot(identity, labels, host=host)
+            if any(remaining[item].keys() != current[item].keys() for item in remaining):
+                raise DockerError("Docker run inventory changed during cleanup")
             _check_dependencies(context, current, host=host)
             check_idle()
             _check_identity(identity, host=host)
             _docker(context, kind, "rm", "--", name, host=host)
             del remaining[kind][name]
     check_idle()
-    result = _status(_snapshot(identity, labels, host=host))
+    result = _status(_cleanup_snapshot(identity, labels, host=host))
     if any(result.values()):
         raise DockerError("Docker run still has resources after cleanup")
     return result

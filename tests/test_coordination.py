@@ -140,6 +140,42 @@ class CoordinationTest(unittest.TestCase):
         self.assertEqual(sum(result.returncode == 0 for result in attempts), 1, attempts)
         self.assertEqual(len(self.cli(self.main, "status")["claims"]), 1)
 
+    def test_dispatched_canonical_contract_key_excludes_parallel_worktrees(self):
+        # The coordinator copies the API definition's key into both briefs.
+        # A framework spelling such as /api/items/:id does not define a second claim.
+        canonical_key = "GET /api/items/{id}"
+        workers = [
+            (self.main, "framework-worker", "src/framework_route.py"),
+            (self.linked, "definition-worker", "api/spec.yaml"),
+        ]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(
+                lambda entry: self.invoke(
+                    entry[0], "claim", "--owner", entry[1], "--path", entry[2],
+                    "--contract", canonical_key, "--ttl", 120,
+                ),
+                workers,
+            ))
+
+        self.assertEqual(sorted(result.returncode for result in results), [0, 1])
+        winner = next(index for index, result in enumerate(results) if result.returncode == 0)
+        loser = 1 - winner
+        winning_tree, owner, _ = workers[winner]
+        claim = json.loads(results[winner].stdout)
+        self.assertIn("resource already held", results[loser].stderr)
+
+        for tree, _, _ in workers:
+            active, = self.cli(tree, "status")["claims"]
+            self.assertEqual(active["id"], claim["id"])
+            self.assertEqual(active["owner"], owner)
+            self.assertEqual(active["contracts"], [canonical_key.lower()])
+
+        renewed = self.cli(winning_tree, "renew", "--token", claim["token"], "--ttl", 240)
+        self.assertEqual(renewed["owner"], owner)
+        self.assertGreater(renewed["expires_at"], claim["expires_at"])
+        self.cli(winning_tree, "release", "--token", claim["token"])
+        self.assertEqual(self.cli(self.linked, "status")["claims"], [])
+
     def test_directory_and_escaping_paths_apply_to_all_worktrees(self):
         self.cli(self.main, "claim", "--owner", "planner", "--path", "src/data")
         self.reject(self.linked, "claim", "--owner", "worker", "--path", "src/data/model.py")

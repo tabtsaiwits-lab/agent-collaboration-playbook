@@ -7,7 +7,13 @@ import os
 from pathlib import Path
 import sys
 
-from coordination_docker import DockerError, docker_cleanup, docker_identity, docker_status
+from coordination_docker import (
+    DockerError,
+    docker_cleanup,
+    docker_identity,
+    docker_status,
+    volume_cleanup_message,
+)
 from coordination_store import CoordinationError, Store, port_available
 
 
@@ -80,7 +86,9 @@ def release_port(store, token):
     idle_run(run)
     if run["docker"]:
         resources = docker_status(run["docker"], run_labels(run, store.repo_id))
-        if any(resources[kind] for kind in ("containers", "networks", "volumes")):
+        if resources["volumes"]:
+            raise CoordinationError(volume_cleanup_message(resources["volumes"]))
+        if resources["containers"] or resources["networks"]:
             raise CoordinationError("Docker resources remain. The original owner must approve cleanup for this exact run.")
     idle_run(run)
     return store.release_run(token, run)
@@ -132,7 +140,9 @@ def command_line():
     owned_command("release-port", "Retire a run after confirming it is idle and has no Docker resources")
     remove = owned_command("cleanup", "Approve and clean up an exact inactive disposable Docker run")
     remove.add_argument("--id", required=True)
-    remove.add_argument("--confirm", action="store_true", help="Approve deletion of the exact run's labeled Docker resources")
+    remove.add_argument(
+        "--confirm", action="store_true", help="Approve deletion of the exact run's labeled Docker containers and networks"
+    )
     return parser.parse_args()
 
 

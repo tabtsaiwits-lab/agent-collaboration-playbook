@@ -10,15 +10,22 @@ Run these commands from a worktree in the project adopting the playbook. Replace
 
 ```sh
 python -B "<playbook-path>/tools/coordination.py" --repo . status
-python -B "<playbook-path>/tools/coordination.py" --repo . claim --owner feature-a --path src/items.py --contract "GET /api/items" --ttl 1800
+python -B "<playbook-path>/tools/coordination.py" --repo . claim --owner feature-a --path src/items.py --contract "GET /api/items/{id}" --ttl 1800
 python -B "<playbook-path>/tools/coordination.py" --repo . reserve-port --owner feature-a --preferred-port 8080
 ```
 
-- **Files and contracts.** A claim succeeds or fails as a unit for all listed paths and contracts. All workers use consistent repository-relative paths and contract keys. A successful claim returns a token. Use `renew --token <token> --ttl <seconds>` to extend a valid claim and `release --token <token>` to let it go at closeout. When a claim expires, its token becomes invalid and another agent can claim it. Before taking over, inspect the original worktree and its uncommitted changes, and coordinate with the previous worker if it may still be active. The registry tracks ownership. Each agent is responsible for honoring it.
+- **Files and contracts.** A claim succeeds or fails as a unit for all listed paths and contracts. Use consistent repository-relative paths and the [exact contract key assigned by Agent1](#contract-keys). A successful claim returns a token. Use `renew --token <token> --ttl <seconds>` to extend a valid claim and `release --token <token>` to let it go at closeout. When a claim expires, its token becomes invalid and another agent can claim it. Before taking over, inspect the original worktree and its uncommitted changes, and coordinate with the previous worker if it may still be active. The registry tracks ownership. Each agent is responsible for honoring it.
 - **Test services.** `reserve-port` checks local IPv4 loopback TCP listeners and existing registrations. If the preferred port is taken, the command returns an available alternative and a new run ID. Launch the service on the returned port and verify the actual instance. If another process binds to it in the meantime, first check whether your own service started, then resolve the reservation or have the coordinator investigate. For a standalone service, register the live supervisor with `bind-run --token <token> --pid <local-supervisor-pid>`.
 - **Interruptions and release.** Use `inspect-run --id <run-id>` to check the actual supervisor, port, and bound Docker resources. Retain the record while the process is running, the port is occupied, or a check is inconclusive. Once the service has exited and no objects remain, actively release it with `release-port --token <token>`. Service reservations are independent of file-claim expiration.
-- **Docker cleanup.** For a Docker run, start the supervisor and record the context in the first binding with `bind-run --token <token> --pid <local-supervisor-pid> --docker-context <name>`. Do this before creating disposable resources. Apply both returned repo and run labels to all containers, networks, and volumes eligible for cleanup in this run. After an interruption, run `inspect-run` first. Only the original owner holding the token for that run may explicitly initiate cleanup with `cleanup --id <run-id> --token <token> --confirm`. The tool rechecks the Docker endpoint, engine, run labels, supervisor, and port, and performs cleanup through the pinned local Unix socket or Windows named pipe. Remote Docker contexts are available for inspection. The original owner must follow the remote environment's local rules for cleanup. Keep resources in place if the instance is still active or if labels or dependencies are unclear. The tool releases the run only after cleanup succeeds and the inventory is empty.
+- **Docker cleanup.** For a Docker run, start the supervisor and record the context in the first binding with `bind-run --token <token> --pid <local-supervisor-pid> --docker-context <name>`. Do this before creating disposable resources. Apply both returned repo and run labels to all disposable containers, networks, and volumes created by the run. After an interruption, run `inspect-run` first. Only the original owner holding the token for that run may explicitly initiate cleanup with `cleanup --id <run-id> --token <token> --confirm`. The tool rechecks the Docker endpoint, engine, run labels, supervisor, and port. It removes eligible containers and networks by full ID through the pinned local Unix socket or Windows named pipe. Remote Docker contexts are available for inspection. Keep resources in place if the instance is still active or if labels or dependencies are unclear.
+- **Volumes require original-owner action.** Docker's volume removal interface identifies volumes by name. A name can be reused after inspection, and this tool has no deletion-time identity check or exclusive control that prevents reuse. If preflight finds a run volume, cleanup leaves all resources and the run registration in place and reports the volume name for the original owner. If a run volume appears after preflight, cleanup stops further removals and keeps the run registration. The cleanup command leaves all volumes for the original owner. The original owner handles the volume under their environment's approved procedure after confirming ownership and ensuring exclusive control for any removal. After the owner resolves the volume, run `inspect-run --id <run-id>` again. Retry cleanup for eligible remaining containers and networks. Use `release-port --token <token>` once the service is stopped, the port is free, and the bound Docker inventory is empty. For runs cleaned up by the tool, it releases the registration only after cleanup succeeds and the inventory is empty.
 - **Proof of ownership.** The token authorizes operations on the associated resource. Status queries omit it. Use `--token -` to pass it through standard input and keep tokens out of public logs and dispatch records.
+
+### Contract Keys
+
+Agent1 assigns a single key for each shared interface from the project's authoritative interface definition, such as its versioned API specification. Record the source and revision in the [dispatch brief](../WORKFLOW.md#dispatch-brief). Agent2 passes the assigned key verbatim to every affected worker, including a worker queued to take over. If the definition specifies `GET /api/items/{id}` and a framework declares the same route as `GET /api/items/:id`, assign `GET /api/items/{id}`. Every worker uses that exact value with `--contract` from their worktree. The registry folds case and normalizes whitespace. Different route parameter spellings can create independent claims on the same interface.
+
+Record the actual claimant named by `--owner` and the actual worker who renews or releases the claim. Include each operation's timestamp and a token-free evidence reference, such as the worktree and a redacted command result. Keep the token private.
 
 ## 1. Identify Needs and Check Current State
 
@@ -57,12 +64,15 @@ Keep the check timestamp and evidence with the dispatch brief. Check the coordin
 Resource and purpose (read-only, shared, or exclusive):
 Resource identity (environment, target workspace, endpoint, or instance ID):
 Task, owner, coordination method, and reservation ID:
+Assigned contract key and interface source revision (if applicable):
+Claim (actual claimant, time, and token-free evidence reference):
+Renewals (actual actor, time, and token-free evidence reference):
 Limit, start and expiration times, or next check:
 Pre-use check (time, observed state, and evidence):
 Identity after startup (run and actual endpoint):
 Conflict and fallback:
 Handoff (recipient, reason, expiration, permissions, and acceptance):
-Release (proof of shutdown or absence, operator, and time):
+Release (actual actor, time, and token-free evidence reference, including proof of shutdown or absence for a service):
 ```
 
 ### Example

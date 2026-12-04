@@ -28,13 +28,17 @@ Task and observable result:
 Baseline (repository, branch, commit, or candidate version):
 Target workspace (path or host selector):
 Allowed change scope and file ownership:
-Dependencies, shared contracts, and constraints:
+Dependencies and constraints:
+Shared contract (project interface definition and revision, exact key assigned by Agent1):
 Authorization (write, commit, merge, push, or external action):
 Tool and model (if specified):
 Success criteria and execution environment:
-Shared resources, owners, reservation deadlines, and fallbacks:
+Shared resources, expected holders, reservation deadlines, and fallbacks:
+Claim, renewal, and release record location (actual actor, time, and token-free evidence reference):
 Reporting method, deadline, and when to flag a blocker:
 ```
+
+Agent1 assigns one [canonical contract key](docs/resources.md#contract-keys) per shared contract from the project's authoritative interface definition and records its revision. Agent2 copies that exact key into every related dispatch. Agent3 uses it verbatim when claiming the contract from the assigned worktree. Record the actual claimant and each renewal and release actor with the operation time and a token-free evidence reference.
 
 When dispatching across tools, include the applicable rules entry point, the project context needed for the work, and a task the worker can complete independently. Save the actual ID returned by the host.
 
@@ -47,6 +51,7 @@ Changed files and behavior, including required related updates:
 For each success criterion, method, environment, result, and evidence:
 Remaining, failed, skipped, or unverified items:
 Instances to retain (owner, ID, purpose, expiration, and recipient):
+Claim, renewal, and release record (actual actor, time, and token-free evidence reference for each):
 Resource handoff or release evidence:
 Next step and owner:
 ```
