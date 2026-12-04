@@ -13,6 +13,8 @@
 
 Use one versioned set of rules to plan, dispatch, implement, and verify work across agent environments. Add a reference to a pinned playbook version in the project's instruction entry so that new sessions can follow the same workflow. The included SQLite tool coordinates file and contract claims, test ports, and service ownership across local Git worktrees.
 
+[See the regressions this playbook helps catch.](#regressions-this-playbook-helps-catch)
+
 ## Roles
 
 | Role | Responsibility |
@@ -35,6 +37,24 @@ The goal is to keep coordination rules reusable and traceable across tools, peop
 | Different clones or hosts write to the same test database. | Use isolated test data or an approved writer gate at the shared service. Verify the actual write target. |
 | An interrupted handoff puts a recipient's live resources at risk. | Reconcile the original dispatch, accepted handoff, and live state. Preserve valid handoffs and resources whose state is uncertain. |
 | A passing check may use the wrong revision or a healthy neighboring service. | Agent1 verifies the exact candidate and compares the approved target with what the test actually exercised. |
+
+## Regressions This Playbook Helps Catch
+
+These anonymized incidents show which checks to add before the next release.
+
+### Message likes stopped working
+
+Users could like a message a few days earlier. During a later update for a separate requirement, they reported that likes stopped working. The generated schema on a revision for that work omitted a table the feedback flow needed.
+
+- ✅ **Keep data dependencies in scope.** Agent1 traces the existing reaction through its API and storage. When shared setup or migrations are affected, Agent2 records the required table and existing behavior in the [dispatch brief](WORKFLOW.md#dispatch-brief).
+- ✅ **Verify a like is saved.** On the [pinned candidate](WORKFLOW.md#verify-the-integration-candidate), exercise the project's ordinary schema upgrade in the approved test environment. Like a message through the normal interface, reload the conversation, and confirm the like is still there. Agent1 holds the release if the required table is missing or the like fails to persist.
+
+### File uploads broke after unrelated work shipped
+
+Users had been able to upload attachments. About a week later, a release shipped for other work and the same upload flow stopped working. The release had no planned change to attachments.
+
+- ✅ **Carry existing behavior into acceptance.** Agent1 checks which existing workflows use the changed components. When an affected dependency serves uploads, include the working upload flow in the [acceptance criteria](WORKFLOW.md#3-match-evidence-to-success-criteria).
+- ✅ **Test what users actually do.** Upload a representative test file through the normal interface on the integrated candidate and verify that the attachment can be opened from the saved record. Record the candidate, actual test instance, and result. Agent1 holds the release if that flow fails.
 
 ## System Design
 
