@@ -6,10 +6,15 @@
 
 **Catch regressions before users have to report them.**
 
-[![Playbook version 0.1.0](https://img.shields.io/badge/Playbook-v0.1.0-334155?style=flat-square)](#version-and-license)
-[![MIT license](https://img.shields.io/badge/License-MIT-3f746a?style=flat-square)](LICENSE)
-[![Python 3.9 or later](https://img.shields.io/badge/Python-3.9%2B-486581?style=flat-square)](docs/resources.md#shared-sqlite-registry)
-[![25 regression tests](https://img.shields.io/badge/Tests-25%20cases-526276?style=flat-square)](#run-the-tests)
+[![Playbook version 0.1.0](https://img.shields.io/badge/Playbook-v0.1.0-2856DC?style=for-the-badge&labelColor=3F56A4)](#version-and-license)
+[![MIT license](https://img.shields.io/badge/License-MIT-007C6A?style=for-the-badge&labelColor=366D72)](LICENSE)
+[![Python 3.9 or later](https://img.shields.io/badge/Python-3.9%2B-2364C4?style=for-the-badge&labelColor=32658C&logo=python&logoColor=white)](docs/resources.md#shared-sqlite-registry)
+[![25 regression tests](https://img.shields.io/badge/Tests-25%20cases-187849?style=for-the-badge&labelColor=376951)](#run-the-tests)
+
+[![Git worktree coordination](https://img.shields.io/badge/Git-Worktrees-6941C6?style=for-the-badge&labelColor=564F89&logo=git&logoColor=white)](#verify-in-a-fresh-session)
+[![SQLite coordination registry](https://img.shields.io/badge/SQLite-Registry-007895?style=for-the-badge&labelColor=316781&logo=sqlite&logoColor=white)](docs/resources.md#shared-sqlite-registry)
+[![Docker is optional](https://img.shields.io/badge/Docker-Optional-205CBD?style=for-the-badge&labelColor=385A84&logo=docker&logoColor=white)](docs/resources.md#shared-sqlite-registry)
+[![12 collaboration examples](https://img.shields.io/badge/Examples-12-7542BA?style=for-the-badge&labelColor=664F88)](#regressions-this-playbook-helps-catch)
 
 </div>
 
