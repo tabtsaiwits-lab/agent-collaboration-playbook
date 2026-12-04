@@ -4,6 +4,8 @@
 
 # Agent Collaboration Playbook
 
+**Catch regressions before users have to report them.**
+
 [![Playbook version 0.1.0](https://img.shields.io/badge/Playbook-v0.1.0-334155?style=flat-square)](#version-and-license)
 [![MIT license](https://img.shields.io/badge/License-MIT-3f746a?style=flat-square)](LICENSE)
 [![Python 3.9 or later](https://img.shields.io/badge/Python-3.9%2B-486581?style=flat-square)](docs/resources.md#shared-sqlite-registry)
@@ -11,7 +13,15 @@
 
 </div>
 
-Use one versioned set of rules to plan, dispatch, implement, and verify work across agent environments. Add a reference to a pinned playbook version in the project's instruction entry so that new sessions can follow the same workflow. The included SQLite tool coordinates file and contract claims, test ports, and service ownership across local Git worktrees.
+Regressions recur when a new task's scope and acceptance checks omit existing workflows that depend on the same code, database schema, or configuration. The playbook gives agents a way to identify those dependencies and carry the right checks into release verification.
+
+**Unaware → Reactive → Proactive**
+
+- **Unaware.** The new task looks complete while an existing workflow breaks unnoticed.
+- **Reactive.** A user reports the failure after release, and the team traces the missed dependency.
+- **Proactive.** Map shared dependencies before dispatch. Test the new feature and affected existing workflows on the same pinned release candidate. Hold the release until the required checks pass.
+
+Pin these rules in the project's instruction entry so each agent session can follow the same workflow. The included SQLite tool coordinates file and contract claims, test ports, and service ownership across local Git worktrees.
 
 [See the regressions this playbook helps catch.](#regressions-this-playbook-helps-catch)
 
