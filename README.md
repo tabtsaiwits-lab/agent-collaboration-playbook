@@ -50,21 +50,37 @@ The goal is to keep coordination rules reusable and traceable across tools, peop
 
 ## Regressions This Playbook Helps Catch
 
-These anonymized incidents show which checks to add before the next release.
+These examples draw on reported incidents and common problems when agents work in parallel.
 
-### Message likes stopped working
+### An update leaves out something an existing feature needs
 
-Users could like a message a few days earlier. During a later update for a separate requirement, they reported that likes stopped working. The generated schema on a revision for that work omitted a table the feedback flow needed.
+A setup change leaves out a piece that an existing feature still relies on. The feature worked in the previous version and now fails.
 
-- ✅ **Keep data dependencies in scope.** Agent1 traces the existing reaction through its API and storage. When shared setup or migrations are affected, Agent2 records the required table and existing behavior in the [dispatch brief](WORKFLOW.md#dispatch-brief).
-- ✅ **Verify a like is saved.** On the [pinned candidate](WORKFLOW.md#verify-the-integration-candidate), exercise the project's ordinary schema upgrade in the approved test environment. Like a message through the normal interface, reload the conversation, and confirm the like is still there. Agent1 holds the release if the required table is missing or the like fails to persist.
+- ✅ **Check what existing features rely on.** Record those dependencies before work starts. Test the upgrade from a working version and confirm the affected feature still works. [Dispatch brief](WORKFLOW.md#dispatch-brief)
 
-### File uploads broke after unrelated work shipped
+### An everyday task breaks after an unrelated release
 
-Users had been able to upload attachments. About a week later, a release shipped for other work and the same upload flow stopped working. The release had no planned change to attachments.
+Users find that a familiar task no longer works after a release focused on something else.
 
-- ✅ **Carry existing behavior into acceptance.** Agent1 checks which existing workflows use the changed components. When an affected dependency serves uploads, include the working upload flow in the [acceptance criteria](WORKFLOW.md#3-match-evidence-to-success-criteria).
-- ✅ **Test what users actually do.** Upload a representative test file through the normal interface on the integrated candidate and verify that the attachment can be opened from the saved record. Record the candidate, actual test instance, and result. Agent1 holds the release if that flow fails.
+- ✅ **Try the affected tasks the way users do.** When a shared component changes, test everyday tasks that use it from start to finish. [Acceptance checks](WORKFLOW.md#3-match-evidence-to-success-criteria)
+
+### Two changes work separately and clash when combined
+
+Each change passes its own tests. Once combined, the changes interfere with each other.
+
+- ✅ **Test the version that will actually ship.** Agree on who handles the overlap and verify both changes together before releasing. [Candidate verification](WORKFLOW.md#verify-the-integration-candidate)
+
+### A test passes against the wrong copy
+
+A test reports success because it reached another running copy. The version about to ship still has a problem.
+
+- ✅ **Confirm what the test actually reached.** Check which running copy answered and whether it matches the version being released. [Candidate verification](WORKFLOW.md#verify-the-integration-candidate)
+
+### An interrupted task leaves a shared resource in use
+
+An agent disconnects while someone else is still using the test setup. A cleanup could interrupt their work.
+
+- ✅ **Check who still needs the resource.** Look up the handoff and confirm who is using it before you reassign or clean it up. [Handoff recovery](docs/resources.md#recover-an-interrupted-handoff)
 
 ## System Design
 
