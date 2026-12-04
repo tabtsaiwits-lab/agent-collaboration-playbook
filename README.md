@@ -16,6 +16,8 @@
 [![Docker is optional](https://img.shields.io/badge/Docker-Optional-205CBD?style=for-the-badge&labelColor=385A84&logo=docker&logoColor=white)](docs/resources.md#shared-sqlite-registry)
 [![12 collaboration examples](https://img.shields.io/badge/Examples-12-7542BA?style=for-the-badge&labelColor=664F88)](#regressions-this-playbook-helps-catch)
 
+[Run the two-worktree demo](#try-the-two-worktree-demo)
+
 </div>
 
 Use one versioned workflow to give every task a clear owner and scope. Run independent tasks in parallel, put overlapping changes in order, and record who holds shared files, contracts, and test resources. Each handoff carries that record and the test evidence to the next agent. Before release, independently review the actual changes and verify both new work and affected existing workflows on the same pinned candidate.
@@ -29,6 +31,30 @@ Use one versioned workflow to give every task a clear owner and scope. Run indep
 Pin these rules in the project's instruction entry so each agent session can follow the same workflow. The included SQLite tool coordinates file and contract claims, test ports, and service ownership across local Git worktrees.
 
 [See the regressions this playbook helps catch.](#regressions-this-playbook-helps-catch)
+
+## Try the Two-Worktree Demo
+
+Two agents need to change the same interface. Both work in separate Git worktrees and use the same claim key. See how one agent gets the claim, the other hits a conflict, and the second can take over once the first releases it.
+
+With Git and Python 3.9 or later installed, run these commands in a terminal:
+
+```sh
+git clone https://github.com/tabtsaiwits-lab/agent-collaboration-playbook.git
+cd agent-collaboration-playbook
+python3 -B tools/demo.py
+```
+
+On Windows, use `py -3 -B tools/demo.py` for the last command.
+
+```text
+1. Agent A acquired the shared contract.
+2. Agent B was blocked by Agent A's claim.
+3. Agent A released the shared contract.
+4. Agent B acquired the contract after release.
+5. Agent B released the contract. The shared registry is clear.
+```
+
+The demo runs the real coordination CLI in a temporary Git repository and cleans up after itself. After cloning, it runs locally with Git and Python.
 
 ## Roles
 
