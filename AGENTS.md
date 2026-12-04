@@ -24,7 +24,7 @@ Record the playbook source and version used for this task. If the source is inac
 ## 3. Review, Verify, and Deliver
 
 - The worker returns the actual changes, affected files and versions, verification results, remaining work, and next step. When only a message or process exit is available, keep checking the actual artifacts.
-- Agent1 checks the diff, preserves the results of each authorized change, and verifies how they interact on the same integration candidate. Review notes identify the candidate, risk, evidence, and corrections required.
+- Agent1 checks each source diff against its assigned baseline and authorized scope, then verifies the affected changes together on one [pinned integration candidate](WORKFLOW.md#verify-the-integration-candidate). When tests use a shared environment, bind the evidence to the target the test actually exercised.
 - Assess each user success criterion against evidence gathered after the last relevant change. The evidence must support the entire claim. Visible UI behavior, real data paths, and deployment outcomes require evidence from the appropriate environment.
 - Report status, completed items, remaining work, blockers, and the next step. Identify failed, skipped, unavailable, and unrun checks separately. Report completion only when all success criteria are met.
 - When a wait expires, dispatch is uncertain, or a handoff is needed, check the original task and workspace before deciding whether to wait, fix, take over, or redispatch. Leave enough state to resume work and prevent duplicate dispatch.

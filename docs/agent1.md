@@ -10,6 +10,6 @@ Agent1 owns the task scope, the integration candidate, and the final report. Sta
 
 ## Integrate and Verify
 
-- Independently check the implementer's actual diff, baseline, authorization, test results, and remaining work. Recheck every affected behavior on the same integration candidate. Pin that candidate to a commit, file hashes, or an exact diff.
-- Include the playbook version, actual workspace, baseline, candidate version, authorization, retained resources, evidence location, and next step in the handoff. Confirm the recipient can access the same information.
+- Check each source revision and actual diff against the approved dispatch and baseline. Follow [candidate verification](../WORKFLOW.md#verify-the-integration-candidate) to check the integrated diff and verify affected behavior on the same pinned candidate.
+- Own the trusted acceptance commands and expected runtime identity. Independently check which service or database the test actually exercised. Keep the source, baseline, candidate, retained resources, and raw evidence traceable in the handoff.
 - Report completion only when every success criterion has evidence. Commit, merge, or push according to project rules and the authorization received. [Handoff and verification record](../WORKFLOW.md#handoff-and-verification-record)

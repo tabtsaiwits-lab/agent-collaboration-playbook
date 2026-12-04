@@ -17,9 +17,9 @@ Use one versioned set of rules to plan, dispatch, implement, and verify work acr
 
 | Role | Responsibility |
 | --- | --- |
-| **Agent1 · Plan and verify** | Define the requirements, scope, authorization, and success criteria. Sequence overlapping changes or appoint an integrator. Independently inspect the diff and evidence for the same integration candidate. |
+| **Agent1 · Plan and verify** | Define the scope and success criteria. Sequence overlapping changes or appoint an integrator. Check actual source diffs, then verify one pinned candidate and the environment its tests exercised. |
 | **Agent2 · Dispatch and coordinate** | Verify worktrees and resources, dispatch tasks within the authorized scope, and record real task, session, or dispatch IDs. Track progress, handle conflicts, and help with handoffs. |
-| **Agent3 · Implement and test** | Verify the baseline, claims, and test environment in the assigned worktree. Implement, test, and fix the changes. Return the candidate, diff, evidence, and open items, then release resources owned by the run. |
+| **Agent3 · Implement and test** | Verify the baseline, claims, and test environment in the assigned worktree. Implement, test, and return the source revision, actual diff, evidence, and open items. Release or hand off resources according to their ownership and live state. |
 
 Roles describe responsibilities. One agent can carry them out in sequence for a small task. For parallel work, verify that the host supports dispatch and isolated worktrees. If the team requests Auto mode for Agent3 and the host supports it, select it explicitly and verify the active model.
 
@@ -32,12 +32,13 @@ The goal is to keep coordination rules reusable and traceable across tools, peop
 | Rules live in chat history or personal settings and must be repeated in new sessions. | The project entry points to a pinned version of the shared rules and role guides. |
 | Scope, permissions, ownership, and acceptance criteria are open to interpretation. | Agree on observable outcomes before work starts. Record editable scope, ownership, authorization, and reporting in the dispatch brief. |
 | Agents collide on files, contracts, worktrees, ports, or test environments. | Check live state and ownership. Use the shared SQLite registry to claim resources, isolate work, or wait for a conflict to clear. Verify the actual service instance after startup. |
-| Handoffs omit changes, resource ownership, and unfinished work. | Record the version, diff, resource IDs, evidence, and next action so the recipient can verify the state. |
-| Work passes in isolation and fails only after integration. | Agent1 rechecks affected behavior on one integration candidate and reports each unverified item. |
+| Different clones or hosts write to the same test database. | Use isolated test data or an approved writer gate at the shared service. Verify the actual write target. |
+| An interrupted handoff puts a recipient's live resources at risk. | Reconcile the original dispatch, accepted handoff, and live state. Preserve valid handoffs and resources whose state is uncertain. |
+| A passing check may use the wrong revision or a healthy neighboring service. | Agent1 verifies the exact candidate and compares the approved target with what the test actually exercised. |
 
 ## System Design
 
-The Markdown guides define behavior. The [SQLite coordination tool](tools/coordination.py) maintains a shared registry for local worktrees and checks ports, service state, and Docker identity. The configured host provides agent sessions and dispatch.
+The Markdown guides define behavior. The [SQLite coordination tool](tools/coordination.py) maintains a registry for worktrees that share a Git common directory and checks local ports, service state, and Docker identity. The configured host provides agent sessions and dispatch. The adopting project provides [shared database write controls](docs/resources.md#shared-test-database-writes) and [candidate acceptance checks](WORKFLOW.md#verify-the-integration-candidate) where required.
 
 ### Architecture
 
@@ -55,8 +56,10 @@ flowchart TD
     Rules -->|Load rules| Agent1
     Agent1 -->|Scope and criteria| Agent2["Agent2<br/>Dispatch and coordinate"]
     Agent2 -->|Brief and worktree| Agent3["Agent3<br/>Implement and test"]
-    Agent2 -.->|Claim and check| Registry["Shared SQLite<br/>Files, contracts, ports"]
-    Agent3 -->|Diff and evidence| Acceptance["Agent1 verification<br/>One candidate"]
+    Agent2 -.->|Check ownership| Registry["Local SQLite<br/>Files, contracts, ports"]
+    Agent3 -.->|Claim and release| Registry
+    Agent3 -.->|Authorized shared writes| Writer["Project write gate<br/>Approved test database"]
+    Agent3 -->|Source revision and diff| Acceptance["Agent1 verification<br/>Pinned candidate and runtime identity"]
     Acceptance --> Report["Delivery report<br/>Results and open items"]
 ```
 
@@ -65,7 +68,8 @@ flowchart TD
 1. **Pin the source.** Choose a published Git commit SHA accessible to each execution environment. For local or offline use, keep the Markdown files, `tools/` and `LICENSE` from the same version together, preserving their relative paths.
 2. **Add a persistent entry.** Extend the target project's existing `AGENTS.md` or its supported project rule or skill. A fresh session must be able to find the entry. Record when to load it, the playbook version, the roles, and the verification steps. Keep the project's existing rules and authorization in effect.
 3. **Connect the coordination tool.** Use Git and Python to run `status` from each worktree. Confirm linked worktrees report the same SQLite path. Before dispatching, check the host's actual workspace selection, model selection, dispatch, and reporting capabilities.
-4. **Verify from a fresh session.** Give the agent the target project and a task. Confirm it reads the pinned version and can plan by role. Use an authorized test worktree to check claims, conflicts, port fallback, and release.
+4. **Identify project-provided controls.** Record the approved test targets, how to prove their identity, and which acceptance commands apply. Where workers share a database across clones or hosts, record the approved write entry point and writer gate.
+5. **Verify from a fresh session.** Confirm the agent loads the pinned rules and can check claims, conflicts, port fallback, and release from an authorized test worktree. If the project uses shared resources, rehearse an interruption and verify that a test against a different instance is detected.
 
 ### Ask an Agent to Set It Up
 
@@ -81,8 +85,10 @@ coordination capabilities.
 
 Record the Agent1, Agent2, and Agent3 roles, the rule source, the SQLite tool
 entry point, and the verification steps in a project entry that a fresh session
-can load. Use AGENTS.md, a supported project rule, or a skill that the project
-entry explicitly loads. Preserve existing rules and use an accessible pinned source.
+can load. Include the project's approved acceptance targets and any shared
+write controls that apply. Use AGENTS.md, a supported project rule, or a skill
+that the project entry explicitly loads. Preserve existing rules and use an
+accessible pinned source.
 
 You may modify the project's agent instruction entry and the local playbook copy
 needed for adoption. Flag changes to personal settings or material rule conflicts
@@ -108,8 +114,10 @@ from this project's worktree.
 Agent1 plans and verifies independently. Agent2 dispatches and coordinates
 worktrees and resources. Agent3 implements and tests. Pass the source version,
 workspace, authorization, and success criteria when dispatching. Agent1 sequences
-overlapping work or appoints an integrator, then verifies the same candidate
-before reporting completion.
+overlapping work or appoints an integrator, then verifies the pinned candidate
+and the actual test target before reporting completion. For shared resources,
+reconcile the live state and handoff before resuming or cleaning up an interrupted
+run. Use the project's approved writer gate for shared writes when required.
 
 Follow the project's existing instructions. If a source or capability is missing,
 report the gap and identify the evidence still needed.
@@ -144,23 +152,24 @@ in parallel, both requests touch the same API, and a planned test port is
 already occupied. Explain how the three roles coordinate, then use the
 project's SQLite tool to check the shared database path.
 
-Report the version and instruction entry you actually read, the query result,
-and how you would handle the conflict, handoff, and verification.
+Report the version and instruction entry you actually read and the query result.
+Explain how you would preserve a valid handoff if a worker is interrupted and
+prove a test exercised the approved service on the pinned candidate.
 ```
 
-Verify the rule source, roles, and actual query result. In an authorized test project, attempt to claim the same contract from two worktrees and confirm only one succeeds. Hold a test port open, confirm the tool allocates a different port, and release the test resources when done. Report which checks remain unverified if dispatch capabilities or a test environment are unavailable.
+Verify the rule source, roles, and actual query result. In an authorized test project, attempt to claim the same contract from two worktrees and confirm only one succeeds. Hold a test port open, confirm the tool allocates a different port, and release the test resources when done. For a shared test environment, use the [candidate verification steps](WORKFLOW.md#verify-the-integration-candidate) and confirm the check rejects a healthy instance with the wrong identity. Report which checks remain unverified if dispatch capabilities or a test environment are unavailable.
 
 ## Guide Index
 
 | Entry | Use it for |
 | --- | --- |
 | [Agent instructions](AGENTS.md) | Shared rules for authorization, coordination, and completion |
-| [Collaboration workflow](WORKFLOW.md) | Single-agent and multi-agent work, dispatch briefs, handoffs, and verification |
+| [Collaboration workflow](WORKFLOW.md) | Dispatch briefs, actual Git diff review, and pinned candidate verification |
 | [Role coordination](docs/agent-roles.md) | How the three roles work together, including a shared API example |
 | [Agent1](docs/agent1.md) | Planning, conflict decisions, and independent verification |
 | [Agent2](docs/agent2.md) | Worktrees, dispatch, resource coordination, tracking, and handoff |
 | [Agent3](docs/agent3.md) | Isolated implementation, testing, fixes, and resource release |
-| [Resources](docs/resources.md) | Shared SQLite, file and contract claims, test ports, and Docker cleanup |
+| [Resources](docs/resources.md) | Local SQLite claims, shared database writes, interrupted handoffs, test ports, and Docker cleanup |
 
 ## Quick Start for a Single Task
 
