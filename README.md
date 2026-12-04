@@ -52,35 +52,85 @@ The goal is to keep coordination rules reusable and traceable across tools, peop
 
 These examples draw on reported incidents and common problems when agents work in parallel.
 
-### An update leaves out something an existing feature needs
+[Work assignment](#work-assignment) · [Resource coordination](#resource-coordination) · [Release verification](#release-verification)
+
+### Work Assignment
+
+#### Two agents are assigned overlapping work
+
+The tasks look separate on paper. Both agents discover they need to change the same part of the system.
+
+- ✅ **Give shared changes one owner at a time.** Check for overlap before dispatch. Put those edits in order or assign one agent to combine them, while the independent work continues. [Multi-agent workflow](WORKFLOW.md#2-multi-agent-work)
+
+#### One task is waiting for another result
+
+An agent needs a decision or file from another task and starts guessing how it will turn out.
+
+- ✅ **Say what must be ready first.** Record who provides it and how the next agent will know it is ready. Keep unrelated tasks moving in parallel. [Dispatch brief](WORKFLOW.md#dispatch-brief)
+
+#### A slow reply leads to duplicate work
+
+An agent is still working when a missing progress update makes the coordinator assign the same task again.
+
+- ✅ **Check the original assignment before sending it again.** Look up the original session and work area. Confirm whether the first agent can still make changes before assigning a replacement. [Uncertain dispatch](docs/agent2.md#receive-results-and-resolve-uncertain-states)
+
+### Resource Coordination
+
+#### A test port is already in use
+
+A new test service tries to start at a port another agent is already using.
+
+- ✅ **Pick an available port and verify the new service.** Leave the running service in place. Reserve a different port, confirm the new service started there, and tell the testers which address to use. [Test service reservations](docs/resources.md#shared-sqlite-registry)
+
+#### More agents need test environments than are available
+
+Several tasks are ready to test at once, and the team has only one shared test setup.
+
+- ✅ **Reserve time for the tasks that need it.** Queue the rest by priority, let agents continue work that needs no reservation, and release the setup when testing ends. [Reserve and use resources](docs/resources.md#2-reserve-use-and-verify-identity)
+
+#### Separate workspaces still share the same test data
+
+Two agents work in separate copies of the project. Both change the same test records and get results they cannot reproduce.
+
+- ✅ **Give each test its own data when possible.** For a shared test database, confirm the target and use one approved way for writers to take turns. [Shared test database writes](docs/resources.md#shared-test-database-writes)
+
+#### An interrupted task leaves a shared resource in use
+
+An agent disconnects while someone else is still using the test setup. A cleanup could interrupt their work.
+
+- ✅ **Check who still needs the resource.** Look up the handoff and confirm who is using it before you reassign or clean it up. [Handoff recovery](docs/resources.md#recover-an-interrupted-handoff)
+
+#### A reservation expires while a test is still running
+
+The scheduled time ends, so a second agent assumes the setup is available. The first test is still running.
+
+- ✅ **Check the actual state before reclaiming it.** Confirm the owner and whether the service or test is active. Retain the reservation or choose a verified alternative while the resource is still in use or its state is unclear. [Timeouts and uncertain state](docs/resources.md#3-handle-conflicts-timeouts-and-uncertain-state)
+
+### Release Verification
+
+#### An update leaves out something an existing feature needs
 
 A setup change leaves out a piece that an existing feature still relies on. The feature worked in the previous version and now fails.
 
 - ✅ **Check what existing features rely on.** Record those dependencies before work starts. Test the upgrade from a working version and confirm the affected feature still works. [Dispatch brief](WORKFLOW.md#dispatch-brief)
 
-### An everyday task breaks after an unrelated release
+#### An everyday task breaks after an unrelated release
 
 Users find that a familiar task no longer works after a release focused on something else.
 
 - ✅ **Try the affected tasks the way users do.** When a shared component changes, test everyday tasks that use it from start to finish. [Acceptance checks](WORKFLOW.md#3-match-evidence-to-success-criteria)
 
-### Two changes work separately and clash when combined
+#### Two changes work separately and clash when combined
 
 Each change passes its own tests. Once combined, the changes interfere with each other.
 
 - ✅ **Test the version that will actually ship.** Agree on who handles the overlap and verify both changes together before releasing. [Candidate verification](WORKFLOW.md#verify-the-integration-candidate)
 
-### A test passes against the wrong copy
+#### A test passes against the wrong copy
 
 A test reports success because it reached another running copy. The version about to ship still has a problem.
 
 - ✅ **Confirm what the test actually reached.** Check which running copy answered and whether it matches the version being released. [Candidate verification](WORKFLOW.md#verify-the-integration-candidate)
-
-### An interrupted task leaves a shared resource in use
-
-An agent disconnects while someone else is still using the test setup. A cleanup could interrupt their work.
-
-- ✅ **Check who still needs the resource.** Look up the handoff and confirm who is using it before you reassign or clean it up. [Handoff recovery](docs/resources.md#recover-an-interrupted-handoff)
 
 ## System Design
 
