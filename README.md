@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/icon.png" alt="Three agents connected at a shared routing junction" width="112" height="112">
+<img src="assets/icon.png" alt="Shared resources assigned to three schedule lanes" width="112" height="112">
 
 # Agent Collaboration Playbook
 
