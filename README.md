@@ -4,7 +4,7 @@
 
 # Agent Collaboration Playbook
 
-**Catch regressions before users have to report them.**
+**Assign work clearly, coordinate shared resources, and verify what ships.**
 
 [![Playbook version 0.1.0](https://img.shields.io/badge/Playbook-v0.1.0-2856DC?style=for-the-badge&labelColor=3F56A4)](#version-and-license)
 [![MIT license](https://img.shields.io/badge/License-MIT-007C6A?style=for-the-badge&labelColor=366D72)](LICENSE)
@@ -18,7 +18,7 @@
 
 </div>
 
-Regressions recur when a new task's scope and acceptance checks omit existing workflows that depend on the same code, database schema, or configuration. The playbook gives agents a way to identify those dependencies and carry the right checks into release verification.
+Use one versioned workflow to give every task a clear owner and scope. Run independent tasks in parallel, put overlapping changes in order, and record who holds shared files, contracts, and test resources. Each handoff carries that record and the test evidence to the next agent. Before release, independently review the actual changes and verify both new work and affected existing workflows on the same pinned candidate.
 
 **Unaware → Reactive → Proactive**
 
