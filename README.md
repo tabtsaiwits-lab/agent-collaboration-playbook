@@ -6,10 +6,10 @@
 
 **Assign work clearly, coordinate shared resources, and verify what ships.**
 
-[![Playbook version 0.1.0](https://img.shields.io/badge/Playbook-v0.1.0-2856DC?style=for-the-badge&labelColor=3F56A4)](#version-and-license)
+[![Playbook version 0.2.0](https://img.shields.io/badge/Playbook-v0.2.0-2856DC?style=for-the-badge&labelColor=3F56A4)](#version-and-license)
 [![MIT license](https://img.shields.io/badge/License-MIT-007C6A?style=for-the-badge&labelColor=366D72)](LICENSE)
 [![Python 3.9 or later](https://img.shields.io/badge/Python-3.9%2B-2364C4?style=for-the-badge&labelColor=32658C&logo=python&logoColor=white)](docs/resources.md#shared-sqlite-registry)
-[![25 regression tests](https://img.shields.io/badge/Tests-25%20cases-187849?style=for-the-badge&labelColor=376951)](#run-the-tests)
+[![29 regression tests](https://img.shields.io/badge/Tests-29%20cases-187849?style=for-the-badge&labelColor=376951)](#run-the-tests)
 
 [![Git worktree coordination](https://img.shields.io/badge/Git-Worktrees-6941C6?style=for-the-badge&labelColor=564F89&logo=git&logoColor=white)](#verify-in-a-fresh-session)
 [![SQLite coordination registry](https://img.shields.io/badge/SQLite-Registry-007895?style=for-the-badge&labelColor=316781&logo=sqlite&logoColor=white)](docs/resources.md#shared-sqlite-registry)
@@ -267,7 +267,7 @@ Run the command below from each target worktree. On Windows, `py -3 -B` is an al
 python -B "<playbook-path>/tools/coordination.py" --repo . status
 ```
 
-Compare the reported `db_path` values. Worktrees that share file or contract claims must use the same registry. Docker inspection and cleanup require access to the relevant Docker environment. See the [resource guide](docs/resources.md) for commands and safety checks.
+Compare the reported `db_path` values. Worktrees that share file or contract claims must use the same registry. Docker inspection and cleanup require access to the relevant Docker environment. See the [resource guide](docs/resources.md) for commands and safety checks. To tie a test command to its own reservation on both success and failure, use [workload closeout](docs/resources.md#run-a-workload-with-closeout).
 
 ## Verify in a Fresh Session
 
@@ -318,10 +318,10 @@ From the playbook root, run:
 python -B -m unittest discover -s tests -v
 ```
 
-The regression suite covers linked worktrees, SQLite claims and expiry, real loopback port conflicts, and simulated Docker cleanup safeguards.
+The regression suite covers linked worktrees, SQLite claims and expiry, real loopback port conflicts, workload closeout on success and failure, and simulated Docker cleanup safeguards.
 
 ## Version and License
 
-The playbook version is **v0.1.0**. Pin a Git commit SHA for adoption. To upgrade, review the rule changes, update the source and version in the project entry, and verify the affected roles and tools from a fresh session. Keep project-specific commands and acceptance conditions in the target project's instructions.
+The playbook version is **v0.2.0**. Pin a Git commit SHA for adoption. To upgrade, review the rule changes, update the source and version in the project entry, and verify the affected roles and tools from a fresh session. Keep project-specific commands and acceptance conditions in the target project's instructions.
 
 The playbook and its tools are available under the [MIT license](LICENSE).

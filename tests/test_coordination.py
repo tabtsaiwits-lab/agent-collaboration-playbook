@@ -38,12 +38,13 @@ class CoordinationTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.rstrip()
 
-    def invoke(self, worktree, *args, env=None):
+    def invoke(self, worktree, *args, env=None, input=None):
         return subprocess.run(
             [sys.executable, "-B", str(CLI), "--repo", str(worktree), *map(str, args)],
             capture_output=True,
             text=True,
             env=env,
+            input=input,
             encoding="utf-8",
             errors="replace",
             timeout=20,
@@ -282,3 +283,100 @@ class CoordinationTest(unittest.TestCase):
         self.cli(self.main, "release-port", "--token", run["token"])
         self.cli(self.linked, "release-port", "--token", other["token"])
         self.assertEqual(self.cli(self.main, "status")["runs"], [])
+
+    def test_run_with_closeout_uses_worktree_and_port_and_preserves_exit(self):
+        keep = self.cli(self.linked, "reserve-port", "--owner", "unrelated-worker")
+        workload = (
+            "import json, socket, sys; from pathlib import Path; "
+            "s = socket.socket(); s.bind(('127.0.0.1', int(sys.argv[2]))); s.listen(); "
+            "Path(sys.argv[1]).write_text(json.dumps([str(Path.cwd()), s.getsockname()[1], "
+            "sys.argv[3], sys.stdin.read()]), encoding='utf-8'); "
+            "print(sys.argv[3]); sys.exit(int(sys.argv[4]))"
+        )
+        for worktree, owner, marker, status in (
+            (self.main, "test-owner", "first result.json", 0),
+            (self.linked, "build-owner", "second result.json", 7),
+        ):
+            with self.subTest(owner=owner, status=status):
+                run = self.cli(worktree, "reserve-port", "--owner", owner)
+                result = self.invoke(
+                    worktree, "run-with-closeout", "--id", run["id"], "--token", "-", "--",
+                    sys.executable, "-B", "-c", workload, marker, run["port"], owner, status,
+                    input=run["token"] + "\nprivate stdin\n",
+                )
+                self.assertEqual(result.returncode, status, result.stderr)
+                report = json.loads(result.stdout)
+                self.assertEqual(report["run_id"], run["id"])
+                self.assertEqual(report["workload"]["exit_code"], status)
+                self.assertTrue(report["closeout"]["released"])
+                self.assertIn(owner, result.stderr)
+                self.assertNotIn(run["token"], result.stdout + result.stderr)
+                self.assertEqual(
+                    json.loads((worktree / marker).read_text(encoding="utf-8")),
+                    [str(worktree.resolve()), run["port"], owner, ""],
+                )
+                self.assertEqual(
+                    [row["id"] for row in self.cli(self.linked, "status")["runs"]],
+                    [keep["id"]],
+                )
+        self.cli(self.linked, "release-port", "--token", keep["token"])
+
+    def test_run_with_closeout_rejects_invalid_ownership_or_flags_before_work(self):
+        first = self.cli(self.main, "reserve-port", "--owner", "first")
+        second = self.cli(self.linked, "reserve-port", "--owner", "second")
+        marker = self.linked / "must not run"
+        argv = ("--", sys.executable, "-B", "-c", "from pathlib import Path; Path('must not run').touch()")
+        for run_id, token, flags, suffix in (
+            (first["id"], second["token"], (), argv),
+            (first["id"], first["token"], ("--cleanup-docker",), argv),
+            (first["id"], first["token"], ("--confirm",), argv),
+            (first["id"], first["token"], ("--cleanup-docker", "--confirm"), argv),
+            (first["id"], first["token"], (), argv[1:]),
+        ):
+            with self.subTest(run_id=run_id, flags=flags):
+                result = self.invoke(
+                    self.linked, "run-with-closeout", "--id", run_id, "--token", "-", *flags, *suffix,
+                    input=token + "\n",
+                )
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertNotIn(token, result.stdout + result.stderr)
+                self.assertFalse(marker.exists())
+        self.assertEqual(
+            {row["id"] for row in self.cli(self.main, "status")["runs"]},
+            {first["id"], second["id"]},
+        )
+
+    def test_run_with_closeout_reports_launch_failure_and_releases_idle_run(self):
+        run = self.cli(self.main, "reserve-port", "--owner", "launch-owner")
+        result = self.invoke(
+            self.linked, "run-with-closeout", "--id", run["id"], "--token", "-", "--",
+            self.linked / "nonexistent-workload",
+            input=run["token"] + "\n",
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertIsNone(report["workload"]["exit_code"])
+        self.assertTrue(report["workload"]["error"])
+        self.assertTrue(report["closeout"]["released"])
+        self.assertEqual(self.cli(self.main, "status")["runs"], [])
+
+    def test_run_with_closeout_reports_blocked_release_and_keeps_original_exit(self):
+        run = self.cli(self.linked, "reserve-port", "--owner", "occupied-owner")
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as occupying:
+            occupying.bind(("127.0.0.1", run["port"]))
+            occupying.listen()
+            for code in (0, 9):
+                with self.subTest(code=code):
+                    result = self.invoke(
+                        self.main, "run-with-closeout", "--id", run["id"], "--token", "-", "--",
+                        sys.executable, "-B", "-c", f"raise SystemExit({code})",
+                        input=run["token"] + "\n",
+                    )
+                    self.assertEqual(result.returncode, code or 1, result.stderr)
+                    report = json.loads(result.stdout)
+                    self.assertEqual(report["workload"]["exit_code"], code)
+                    self.assertFalse(report["closeout"]["released"])
+                    self.assertTrue(report["closeout"]["error"])
+                    self.assertFalse(self.cli(self.linked, "inspect-run", "--id", run["id"])["port_available"])
+        self.cli(self.main, "release-port", "--token", run["token"])
+        self.assertEqual(self.cli(self.linked, "status")["runs"], [])
