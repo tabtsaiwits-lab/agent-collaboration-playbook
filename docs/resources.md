@@ -21,6 +21,20 @@ python -B "<playbook-path>/tools/coordination.py" --repo . reserve-port --owner 
 - **Volumes require original-owner action.** Docker's volume removal interface identifies volumes by name. A name can be reused after inspection, and this tool has no deletion-time identity check or exclusive control that prevents reuse. If preflight finds a run volume, cleanup leaves all resources and the run registration in place and reports the volume name for the original owner. If a run volume appears after preflight, cleanup stops further removals and keeps the run registration. The cleanup command leaves all volumes for the original owner. The original owner handles the volume under their environment's approved procedure after confirming ownership and ensuring exclusive control for any removal. After the owner resolves the volume, run `inspect-run --id <run-id>` again. Retry cleanup for eligible remaining containers and networks. Use `release-port --token <token>` once the service is stopped, the port is free, and the bound Docker inventory is empty. For runs cleaned up by the tool, it releases the registration only after cleanup succeeds and the inventory is empty.
 - **Proof of ownership.** The token authorizes operations on the associated resource. Status queries omit it. Use `--token -` to pass it through standard input and keep tokens out of public logs and dispatch records.
 
+### Run a Workload With Closeout
+
+Reserve a run for the test work and record the run ID. Keep the owner token private. If the work needs to leave a shared test site running, give temporary test resources their own run. Before launching a Docker workload, bind its actual supervisor and Docker context, then label each disposable resource with the returned repo and run labels. Arrange for the work to stop its own supervisor or release its listeners when it ends.
+
+Pass the token on standard input and put the workload program and its arguments after `--`. The next example runs the test command from the worktree selected by `--repo`, with the workload's standard input closed.
+
+```sh
+printf '%s\n' "$RUN_TOKEN" | python -B "<playbook-path>/tools/coordination.py" --repo . run-with-closeout --id "$RUN_ID" --token - -- python -B -m unittest discover -s tests
+```
+
+The tool checks the run ID and owner token before starting the work. After successful exit, nonzero exit, or launch failure, the tool attempts to release the reservation through `release-port`. To request removal of eligible Docker containers and networks from an already-bound run, add `--cleanup-docker --confirm` before `--`. This calls the same `cleanup` checks, including the pinned Docker identity, the active supervisor and port checks, and the original owner's responsibility for volumes.
+
+Read the JSON on standard output for the work result in `workload` and the release result in `closeout`. Workload output goes to standard error. A nonzero workload exit code remains the command exit code for ordinary exits. If the workload exits successfully but closeout fails, the command exits nonzero and reports why. A failed or uncertain cleanup leaves the run registered. If the wrapper is stopped abruptly, use `inspect-run` to check what remains before retrying through the original owner's authorized closeout command.
+
 ### Contract Keys
 
 Agent1 assigns a single key for each shared interface from the project's authoritative interface definition, such as its versioned API specification. Record the source and revision in the [dispatch brief](../WORKFLOW.md#dispatch-brief). Agent2 passes the assigned key verbatim to every affected worker, including a worker queued to take over. If the definition specifies `GET /api/items/{id}` and a framework declares the same route as `GET /api/items/:id`, assign `GET /api/items/{id}`. Every worker uses that exact value with `--contract` from their worktree. The registry folds case and normalizes whitespace. Different route parameter spellings can create independent claims on the same interface.

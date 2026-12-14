@@ -5,6 +5,7 @@ import ctypes
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 
 from coordination_docker import (
@@ -15,6 +16,7 @@ from coordination_docker import (
     volume_cleanup_message,
 )
 from coordination_store import CoordinationError, Store, port_available
+from resource_closeout import run_with_closeout
 
 
 def process_state(pid):
@@ -108,6 +110,41 @@ def cleanup(store, args, token):
     return {"run": run["id"], "docker_resources": remaining, "release": store.release_run(token, run)}
 
 
+def run_workload(store, args, token):
+    run = store.owned_run(token)
+    if run["id"] != args.id:
+        raise CoordinationError("Workload closeout requires the token for this exact run ID.")
+    if args.cleanup_docker != args.confirm:
+        raise CoordinationError("Use --cleanup-docker and --confirm together to approve Docker cleanup.")
+    if args.cleanup_docker and (not run["docker"] or run["pid"] is None):
+        raise CoordinationError("Docker cleanup requires a bound Docker run and supervisor.")
+    if len(args.workload) < 2 or args.workload[0] != "--" or not args.workload[1]:
+        raise CoordinationError("Provide a workload command after --.")
+
+    def work():
+        try:
+            result = subprocess.run(
+                args.workload[1:],
+                cwd=store.root,
+                stdin=subprocess.DEVNULL,
+                stdout=sys.stderr,
+                check=False,
+            )
+        except OSError as error:
+            return {"exit_code": None, "error": str(error)}
+        return {"exit_code": result.returncode, "error": None}
+
+    def closeout():
+        try:
+            outcome = cleanup(store, args, token) if args.cleanup_docker else release_port(store, token)
+        except (CoordinationError, DockerError, OSError) as error:
+            return {"released": False, "result": None, "error": str(error)}
+        return {"released": True, "result": outcome, "error": None}
+
+    workload, closeout_result = run_with_closeout(work, closeout)
+    return {"run_id": run["id"], "workload": workload, "closeout": closeout_result}
+
+
 def command_line():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default=Path.cwd(), help="Path inside a local Git worktree")
@@ -143,6 +180,11 @@ def command_line():
     remove.add_argument(
         "--confirm", action="store_true", help="Approve deletion of the exact run's labeled Docker containers and networks"
     )
+    runner = owned_command("run-with-closeout", "Run a workload and close out its exact reservation")
+    runner.add_argument("--id", required=True)
+    runner.add_argument("--cleanup-docker", action="store_true", help="Request cleanup of the bound Docker run")
+    runner.add_argument("--confirm", action="store_true", help="Approve cleanup of the exact Docker run")
+    runner.add_argument("workload", nargs=argparse.REMAINDER, help="Workload argv after --")
     return parser.parse_args()
 
 
@@ -171,6 +213,8 @@ def execute(store, args):
         return {**run, "labels": run_labels(run, store.repo_id)}
     if args.command == "release-port":
         return release_port(store, token)
+    if args.command == "run-with-closeout":
+        return run_workload(store, args, token)
     return cleanup(store, args, token)
 
 
@@ -182,7 +226,14 @@ def main():
         print(f"coordination: {error}", file=sys.stderr)
         return 1
     print(json.dumps(result, indent=2))
-    return 0
+    if args.command != "run-with-closeout":
+        return 0
+    code = result["workload"]["exit_code"]
+    if code is None:
+        return 1
+    if code < 0:
+        return 128 - code
+    return code or int(not result["closeout"]["released"])
 
 
 if __name__ == "__main__":
